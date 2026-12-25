@@ -83,7 +83,10 @@ export const TOOLS: ToolDefinition[] = [
               additionalProperties: { type: 'number' },
               description: 'Sixteenth-note clocks to plug into jacks, in BPM. Example: {"I1": 120}',
             },
-            ms: { type: 'number', description: 'How long to run in milliseconds, at most 60000.' },
+            ms: {
+              type: 'number',
+              description: 'How long to run in milliseconds. All steps together at most 60000.',
+            },
           },
           required: ['ms'],
         },
@@ -173,8 +176,9 @@ export function runTool(name: string, args: Record<string, unknown>, bench: Work
 
     case 'simulate_patch': {
       const patch = composePatch('Draft', [], rig, body);
-      const steps = (Array.isArray(args.steps) ? (args.steps as Step[]) : []).slice(0, 32);
-      const result = runScenario(engine, patch, steps, strings(args.read).slice(0, 24));
+      const steps = (Array.isArray(args.steps) ? (args.steps as Step[]) : []).slice(0, 48);
+      const read = strings(args.read).slice(0, 24);
+      const result = runScenario(engine, patch, steps, read);
       if (!result.report.ok)
         return {
           content: JSON.stringify({ ok: false, problems: describe(patch, inspect(patch)) }),
@@ -182,7 +186,7 @@ export function runTool(name: string, args: Record<string, unknown>, bench: Work
       return {
         content: JSON.stringify({
           ok: true,
-          unknown: result.unknown,
+          unknown: [...result.unknown, ...notInRig(steps, read, rig)],
           steps: result.steps.map((step) =>
             Object.fromEntries(
               Object.entries(step).map(([signal, r]) => [
@@ -221,6 +225,15 @@ export function runTool(name: string, args: Record<string, unknown>, bench: Work
     default:
       return { content: `There is no tool called "${name}".` };
   }
+}
+
+/** The engine knows every register of the DROID family, also those the user does not have. */
+function notInRig(steps: Step[], read: string[], rig: Rig): string[] {
+  const names = steps.flatMap((s) => [...Object.keys(s.set ?? {}), ...Object.keys(s.clock ?? {})]);
+  return [...new Set([...names, ...read])].filter((name) => {
+    const register = parseRegister(name);
+    return register && registerProblem(register, rig);
+  });
 }
 
 function readLabels(value: unknown, rig: Rig): Label[] {

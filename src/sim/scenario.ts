@@ -31,6 +31,7 @@ export interface ScenarioResult {
 }
 
 const TICKS_PER_SAMPLE = 6;
+/** Simulated time allowed for all steps together, so that the page stays responsive. */
 const MAX_MS = 60_000;
 
 export function runScenario(
@@ -49,6 +50,7 @@ export function runScenario(
   const results: Record<string, Reading>[] = [];
   const secondsPerSample = TICKS_PER_SAMPLE / engine.tickRate;
   let time = 0;
+  let budget = MAX_MS;
 
   for (const step of steps) {
     for (const [name, value] of Object.entries(step.set ?? {})) {
@@ -60,7 +62,10 @@ export function runScenario(
 
     const readings = signals.map(() => ({ end: 0, min: Infinity, max: -Infinity, rises: 0 }));
     const high = signals.map((name) => engine.get(name) >= HIGH);
-    const samples = Math.max(1, Math.round(Math.min(step.ms, MAX_MS) / 1000 / secondsPerSample));
+    const ms = Math.min(Math.max(Number(step.ms) || 0, 1), budget);
+    budget -= ms;
+    if (ms <= 0) break;
+    const samples = Math.ceil(ms / 1000 / secondsPerSample);
     for (let i = 0; i < samples; i++) {
       for (const [name, { source, start }] of clocks)
         engine.set(name, toRaw(name, sourceVolts(source, time - start) ?? 0));

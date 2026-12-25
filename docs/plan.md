@@ -28,7 +28,8 @@ Worked examples are in [use-cases.md](use-cases.md).
 - **The patch text is the source of truth.** The app reads and writes plain `droid.ini` files that the official
   DROID Forge can open. There is no private format.
 - **The model never has the last word.** Every generated patch passes the same deterministic checks as a hand-made
-  one. Errors go back to the model for correction. An invalid patch is never offered for export.
+  one. Errors go back to the model for correction, and it cannot deliver a patch with errors. The user can still save
+  an unfinished patch of their own, but the app says that it will not start.
 - **A valid patch can still be musically wrong.** Checks prove that a patch loads, not that it does what was asked.
   Simulation and a plain-language explanation are there to close that gap.
 - **The hardware is an input.** The user's rack is described once. Patches may only use what is in it.
@@ -38,23 +39,24 @@ Worked examples are in [use-cases.md](use-cases.md).
 
 ```text
    phone layout      tablet / desktop layout      HTTP API      MCP server
-        \                     |                      |              /
+        \                     |                    (later)       (later)
          +--------------------+----------+-----------+-------------+
                                          |
                                    patch core (TypeScript)
-              parser · writer · circuit database · checks · RAM estimate · rack profile
+                       parser · circuit database · checks · rack profile
                          |                                       |
-                 simulator (WebAssembly)                 assistant (LLM adapter)
+              voidbot engine (WebAssembly)              assistant (LLM adapter)
+              loads, checks and runs a patch
 ```
 
-| Part               | Task                                                                                             | Starting point                                                                             |
-| ------------------ | ------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------ |
-| Patch core         | Parse, write, check, estimate RAM. Runs in the browser and on a server.                          | Droider's editor-independent core (MIT) or a new implementation tested against the Forge   |
-| Circuit database   | All circuits with parameters, types, defaults and RAM cost                                       | `circuits.json` from the blue-7 firmware package, or the same data in the Forge repository |
-| Assistant          | Turns a description into a patch using tools: look up a circuit, check a patch, simulate a patch | New                                                                                        |
-| Simulator          | Runs a patch, shows virtual knobs, jacks and signals over time                                   | voidbot engine (C++, GPL-3.0) compiled to WebAssembly                                      |
-| Web app            | Installable web app, usable offline except for the assistant                                     | New                                                                                        |
-| API and MCP server | The same core functions for other tools                                                          | New                                                                                        |
+| Part               | Task                                                                             | Built on                                                        |
+| ------------------ | -------------------------------------------------------------------------------- | --------------------------------------------------------------- |
+| Patch core         | Reads the structure of a patch and checks it against the rig of the user         | New, TypeScript without browser dependencies                    |
+| Circuit database   | All circuits with parameters, types, defaults and manual text                    | Data of the DROID Forge (GPL-3.0), firmware blue-7              |
+| Engine             | Applies the loading rules of the hardware, reports memory use, runs the patch    | voidbot engine (C++, GPL-3.0) compiled to WebAssembly           |
+| Assistant          | Turns a description into a patch with four tools: read, check, simulate, deliver | New, works with any service that follows the OpenAI chat format |
+| Web app            | Installable, offline except for the assistant                                    | React, CodeMirror, Vite                                         |
+| API and MCP server | The same core functions for other tools                                          | Not started                                                     |
 
 ### Assistant
 
@@ -66,39 +68,43 @@ Worked examples are in [use-cases.md](use-cases.md).
 - A structured version of the manual is about 1.1 MB of text, roughly 270,000 tokens at four characters per token.
   It would fit into the context, but looking up only the needed circuits is the default because it is cheaper and
   keeps the model focused. Both should be measured.
-- API keys never go into the repository or the delivered web page. Either the user enters their own key, or a small
-  server holds it. This is an open decision.
-- **Quality is measured.** A fixed set of requests with expected behaviour is run against the assistant after every
+- API keys never go into the repository or the delivered web page. The user enters their own key. It stays in the
+  browser and goes directly to the provider, so no server is involved. DeepSeek allows this for web pages (tested
+  2026-12-25 without a key: the preflight request and the 401 answer both carry the needed CORS headers).
+- **Quality should be measured.** This does not exist yet. The plan is a fixed set of requests with expected behaviour, run against the assistant after every
   change to prompts or model. The worked examples are the first entries.
 
 ### Simulator
 
-The voidbot engine is separate from its VCV Rack plugin code, which makes a browser build plausible.
-**This has not been tried yet.** The first task of that phase is a short feasibility test on an iPhone and an iPad.
-If it fails, the fallback is a smaller simulator that covers the most used circuits.
+The voidbot engine is separate from its VCV Rack plugin code and compiles to WebAssembly without changes. Results from
+2026-12-25: the engine is 600 KB (214 KB compressed), and 10 seconds of the chord follower take 0.13 seconds in Node.js
+on a server. It has not been measured on an iPhone or iPad yet. The same engine checks every patch while it is edited.
+
+The simulator does not cover the electronics of the module, so real voltages and timing can differ slightly.
 
 ### Getting a patch onto the module
 
 The first version saves a file called `droid.ini`. On iPhone and iPad the user saves it to a micro SD card in a card
 reader through the Files app, puts the card into the master and presses its button. A web page cannot write to the
-card directly on iOS. Uploading over USB needs an X7 expander or a MASTER18 and is not planned for now.
+card directly on iOS, so the app opens the share sheet of the system there and offers a download everywhere else. Uploading over USB needs an X7 expander or a MASTER18 and is not planned for now.
 
 To be tested on real devices: whether iOS keeps the exact file name when saving, and whether replacing an existing
 `droid.ini` on the card is convenient enough.
 
 ## Roadmap
 
-Each phase ends with something usable.
+The first version cuts through phases 0 to 4, so that something can be used early. Each phase is finished when its last
+column is true.
 
-| Phase          | Result                                                                                   | Done when                                                                                                      |
-| -------------- | ---------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| 0. Feasibility | Three short tests: saving to SD from iOS, simulator in the browser, first assistant runs | Each test has a written yes or no                                                                              |
-| 1. Patch core  | Parser, writer, checks and rack profile for the first target rig                         | All example patches from the firmware package that fit the supported modules pass, and results match the Forge |
-| 2. Describe it | Chat on phone and tablet that produces a checked patch and exports it                    | The chord follower runs on real hardware                                                                       |
-| 3. Build it    | Editing by touch and as text, on both layouts                                            | A patch can be built from scratch without a keyboard                                                           |
-| 4. Try it      | Simulator with virtual controls and a signal view                                        | The worked examples can be verified without hardware                                                           |
-| 5. Open it     | HTTP API and MCP server                                                                  | An external language model can create and check a patch                                                        |
-| 6. Whole rack  | Other modules as context for suggestions, more DROID controllers                         | Suggestions name concrete connections to other modules                                                         |
+| Phase          | State on 2026-12-25                                                         | Done when                                                               |
+| -------------- | --------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| 0. Feasibility | Simulator in the browser works. SD card on iOS and real assistant runs open | Each test has a written yes or no                                       |
+| 1. Patch core  | Works for the first target rig                                              | All example patches of the firmware package that fit the rig pass       |
+| 2. Describe it | Built, tested with a scripted model                                         | The chord follower runs on real hardware, assistant quality is measured |
+| 3. Build it    | Text editor with checks, completion and manual                              | A patch can be built by touch, without a keyboard                       |
+| 4. Try it      | Controls, sources, scopes and sound                                         | The worked examples can be verified without hardware                    |
+| 5. Open it     | Not started                                                                 | An external language model can create and check a patch                 |
+| 6. Whole rack  | Free text about other modules reaches the assistant                         | Suggestions name concrete connections to other modules                  |
 
 Phase 2 comes before phase 3 on purpose, because describing a patch is the main use case.
 
@@ -108,11 +114,11 @@ Phase 2 comes before phase 3 on purpose, because describing a patch is the main 
 - Firmware updates
 - User accounts and cloud storage of patches
 
-## Open decisions
+## Decisions
 
-| Decision                                        | Why it matters                                                                                                                                                                                                                                                                                                                                                                      |
-| ----------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Licence**                                     | The Forge and voidbot are GPL-3.0. Using their code means publishing this app under a compatible licence. The GPL allows commercial use by anyone. The AGPL-3.0 is compatible and also requires anyone who runs a modified version as a web service to publish the source. A licence that forbids commercial use would rule out that code. No licence is set until this is decided. |
-| **Where the API key lives**                     | The user's own key in the browser needs no server. A server is needed for a shared key and for the public API.                                                                                                                                                                                                                                                                      |
-| **Hosting**                                     | A static web app is enough for phases 1 to 4 if users bring their own key.                                                                                                                                                                                                                                                                                                          |
-| **Build on an existing project or start fresh** | See [prior-art.md](prior-art.md). The current recommendation is a new app that reuses existing parts.                                                                                                                                                                                                                                                                               |
+| Decision                | Result                                                                                                                                                                                                           |
+| ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Licence                 | AGPL-3.0. Compatible with the GPL-3.0 code of voidbot and the Forge. Anyone who offers a modified version on the web has to publish its source. Commercial use is allowed, a ban would rule out the reused code. |
+| Where the API key lives | With the user, in the browser. A server is only needed for the later HTTP API.                                                                                                                                   |
+| Hosting                 | GitHub Pages, deployed from `main` after all tests pass.                                                                                                                                                         |
+| New app or existing one | A new app that reuses the engine of voidbot and the data of the Forge, see [prior-art.md](prior-art.md).                                                                                                         |

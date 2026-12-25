@@ -1,5 +1,5 @@
 // Flat C interface between the voidbot DROID engine and JavaScript.
-// SPDX-License-Identifier: AGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-only
 #include "src/engine.hpp"
 #include "src/loader.hpp"
 

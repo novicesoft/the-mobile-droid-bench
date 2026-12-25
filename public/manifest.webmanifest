@@ -1,0 +1,14 @@
+{
+  "name": "Droid Bench",
+  "short_name": "Droid Bench",
+  "description": "Describe, build and simulate patches for the DROID Eurorack CV processor.",
+  "start_url": ".",
+  "scope": ".",
+  "display": "standalone",
+  "background_color": "#1d1c1a",
+  "theme_color": "#1d1c1a",
+  "icons": [
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}

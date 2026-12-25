@@ -5,9 +5,3 @@ declare module '*/generated/engine.js' {
   }
   export default function create(options?: { wasmBinary?: ArrayBufferLike }): Promise<EngineModule>;
 }
-
-declare module '*/generated/circuits.json' {
-  import type { FirmwareData } from '../core/firmware';
-  const data: FirmwareData;
-  export default data;
-}

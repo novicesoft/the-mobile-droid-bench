@@ -3,33 +3,28 @@ import { TOOLS, runTool, toolStatus, type Proposal, type Workbench } from './too
 
 const MAX_ROUNDS = 24;
 
-export interface TurnResult {
-  /** The conversation including everything the model needs to see next time. */
-  messages: Message[];
-  reply: string;
-  proposal?: Proposal;
-}
-
-/** Runs one user request until the model answers without calling another tool. */
-export async function runTurn(options: {
+export interface TurnOptions {
   settings: ModelSettings;
   messages: Message[];
   bench: Workbench;
   onStatus: (status: string) => void;
+  /** Called with a conversation that can be continued later, even if the turn fails afterwards. */
+  onProgress: (messages: Message[]) => void;
+  onProposal: (proposal: Proposal) => void;
   signal?: AbortSignal;
-}): Promise<TurnResult> {
-  const { settings, bench, onStatus, signal } = options;
+}
+
+/** Runs one user request until the model answers without calling another tool. */
+export async function runTurn(options: TurnOptions): Promise<string> {
+  const { settings, bench, onStatus, onProgress, onProposal, signal } = options;
   const messages = [...options.messages];
-  let proposal: Proposal | undefined;
 
   for (let round = 0; round < MAX_ROUNDS; round++) {
     onStatus(round === 0 ? 'Thinking' : 'Thinking about the next step');
     const answer = await complete(settings, messages, TOOLS, signal);
     messages.push(answer);
-    if (!answer.tool_calls?.length)
-      return { messages, reply: answer.content ?? '', ...(proposal ? { proposal } : {}) };
 
-    for (const call of answer.tool_calls) {
+    for (const call of answer.tool_calls ?? []) {
       let content: string;
       try {
         const args = JSON.parse(call.function.arguments || '{}') as Record<string, unknown>;
@@ -37,19 +32,15 @@ export async function runTurn(options: {
         // Let the browser show the status before the engine blocks the thread.
         await new Promise((resolve) => setTimeout(resolve));
         const result = runTool(call.function.name, args, bench);
-        proposal = result.proposal ?? proposal;
+        if (result.proposal) onProposal(result.proposal);
         content = result.content;
       } catch (error) {
         content = `The call failed: ${error instanceof Error ? error.message : String(error)}`;
       }
       messages.push({ role: 'tool', tool_call_id: call.id, content });
     }
+    onProgress([...messages]);
+    if (!answer.tool_calls?.length) return answer.content ?? '';
   }
-  return {
-    messages,
-    reply: proposal
-      ? ''
-      : 'I could not finish this in a reasonable number of steps. Try a smaller request first.',
-    ...(proposal ? { proposal } : {}),
-  };
+  return 'I stopped because this took too many steps. Send "continue" to go on, or try a smaller request.';
 }

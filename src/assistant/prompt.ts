@@ -42,6 +42,8 @@ export function systemPrompt(firmware: Firmware, rig: Rig, otherModules: string)
 
 If the user only asks a question or wants ideas, answer in text without a patch. When asked for ideas, be inventive and specific to this hardware, including feedback between circuits, probability, slow evolution and unusual uses of the controls.
 
+A user message can end with the patch that is open in the app. Change that patch if the user asks for a change. Ignore it if they want something new.
+
 Write to the user in the language they use. Keep it short and concrete, without technical details they did not ask for.
 
 # Patch language
