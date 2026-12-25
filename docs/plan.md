@@ -112,7 +112,7 @@ Phase 2 comes before phase 3 on purpose, because describing a patch is the main 
 
 | Decision | Why it matters |
 |---|---|
-| **Licence** | The Forge and voidbot are GPL-3.0. Using their code means publishing this app under a compatible licence. The GPL allows commercial use by anyone. A licence that forbids commercial use would rule out that code. No licence is set until this is decided. |
+| **Licence** | The Forge and voidbot are GPL-3.0. Using their code means publishing this app under a compatible licence. The GPL allows commercial use by anyone. The AGPL-3.0 is compatible and also requires anyone who runs a modified version as a web service to publish the source. A licence that forbids commercial use would rule out that code. No licence is set until this is decided. |
 | **Where the API key lives** | The user's own key in the browser needs no server. A server is needed for a shared key and for the public API. |
 | **Hosting** | A static web app is enough for phases 1 to 4 if users bring their own key. |
 | **Build on an existing project or start fresh** | See [prior-art.md](prior-art.md). The current recommendation is a new app that reuses existing parts. |

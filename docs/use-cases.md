@@ -82,7 +82,8 @@ connected, and no line is too long.
 What this example teaches:
 
 - Musical intent has to be clarified before circuits are chosen.
-- Both patches load without errors. Only a simulation or the ear shows which one was meant.
+- Either reading can be written as a valid patch, so a syntax check cannot tell which one was meant. A simulation or
+  the ear can.
 - A key consists of a root note and a mode, so one knob becomes two.
 
 ## 2. Noise Engineering Lapsus Os
