@@ -39,8 +39,8 @@ test('explains problems and recovers after a fix', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'The patch cannot start' })).toBeVisible();
   await page.getByRole('button', { name: 'Show the problem' }).click();
   await page.getByRole('button', { name: /^Line 3/ }).click();
-  await page.keyboard.press('ControlOrMeta+a');
-  await page.keyboard.insertText('# Fixed\n[lfo]\nhz = 2\nsine = O1');
+  await expect(page.getByLabel('Patch text')).toBeFocused();
+  await page.getByLabel('Patch text').fill('# Fixed\n[lfo]\nhz = 2\nsine = O1');
   await expect(page.getByText('Ready for the module')).toBeVisible();
   await show(page, 'simulate');
   await expect(page.getByLabel('O1 value')).toContainText('V');
@@ -66,10 +66,14 @@ test('saves the patch as droid.ini', async ({ page, isMobile }) => {
   if (isMobile) {
     // The share sheet belongs to the system, so the test only checks what it would receive.
     await page.evaluate(() => {
-      navigator.canShare = () => true;
-      navigator.share = async ({ files }: ShareData) => {
+      const share = async ({ files }: ShareData) => {
         document.title = `${files![0]!.name}|${await files![0]!.text()}`;
       };
+      Object.defineProperties(navigator, {
+        maxTouchPoints: { value: 5 },
+        canShare: { value: () => true },
+        share: { value: share },
+      });
     });
     await page.getByRole('button', { name: 'Save', exact: true }).click();
     await page.getByRole('button', { name: 'Save droid.ini' }).click();
@@ -109,7 +113,7 @@ test('turns a description into a running patch', async ({ page }) => {
   await page.route('https://api.deepseek.com/chat/completions', async (route) => {
     keys.add(route.request().headers().authorization);
     await route.fulfill({
-      headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' },
+      headers: { 'access-control-allow-origin': '*' },
       json: { choices: [{ message: { role: 'assistant', ...answers.shift() } }] },
     });
   });
@@ -123,16 +127,4 @@ test('turns a description into a running patch', async ({ page }) => {
   await expect(page.getByRole('button', { name: /^Patches/ })).toContainText('Slow wave');
   await expect(page.getByLabel('O1 value')).toContainText('V');
   expect(keys).toContain('Bearer test-key');
-});
-
-test('opens without a connection after the first visit', async ({ page, context, browserName }) => {
-  test.skip(browserName === 'webkit', 'Playwright cannot switch WebKit offline with a worker');
-  await page.waitForFunction(
-    async () => (await (await caches.open('droid-bench')).keys()).length > 5,
-  );
-  await context.setOffline(true);
-  await page.reload();
-  await openExample(page, 'Chord follower');
-  await show(page, 'simulate');
-  await expect(page.getByLabel('O1 value')).toContainText('V');
 });

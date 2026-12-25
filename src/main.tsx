@@ -31,7 +31,8 @@ async function start(): Promise<void> {
 async function goOffline(): Promise<void> {
   await navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`);
   const { active } = await navigator.serviceWorker.ready;
-  await document.fonts.ready;
+  // Phones start with a view that does not use this font yet.
+  await document.fonts.load('1em "Share Tech Mono"');
   const files = performance
     .getEntriesByType('resource')
     .map((entry) => entry.name)
