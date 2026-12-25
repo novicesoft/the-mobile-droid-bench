@@ -1,0 +1,210 @@
+{
+  "_comment": [
+    "voidbot-only EXPERIMENTAL circuits — see docs/adr/0001-experimental-circuits.md.",
+    "These do not exist in DROID firmware and are unknown to the Droid Forge.",
+    "Schema is the Forge's droidfirmware.json circuit schema, so the same file",
+    "feeds BOTH consumers: tools/jackgen/jackgen.py (engine jack tables) and",
+    "tools/droidcheck/build.sh (merged into the validator's embedded firmware).",
+    "Adding an experimental circuit = one entry here + one engine/circuits/*.cpp.",
+    "Docs live in manual/circuits/experimental/<name>.md (experimental: true)."
+  ],
+  "circuits": {
+    "midihirescc": {
+      "category": "midi",
+      "title": "14-bit (hi-res) MIDI CC output",
+      "description": "Sends continuous controllers at 14-bit resolution, emitting each MSB/LSB pair atomically from one update. One jack per hi-res-capable controller: hirescc22 drives CC22 (MSB) and CC54 (LSB). USB only.",
+      "ramsize": 264,
+      "inputs": [
+        {
+          "name": "usb",
+          "short": "u",
+          "type": "integer",
+          "default": "1",
+          "ramhint": "input",
+          "description": "Number of the USB port to send on, counting the master's own ports first and the X7's after: 1 is the first USB port, 10 means all USB ports, 0 means none. This circuit does not offer TRS output: 14-bit CCs at a useful update rate do not fit through a classical MIDI cable.",
+          "essential": 0
+        },
+        {
+          "name": "channel",
+          "short": "ch",
+          "type": "integer",
+          "default": "1",
+          "ramhint": "input",
+          "description": "MIDI channel to send on, 1 to 16. Both bytes of a pair always go out on this channel.",
+          "essential": 0
+        },
+        {
+          "name": "lsbfirst",
+          "short": "lf",
+          "type": "gate",
+          "default": "1",
+          "ramhint": "input",
+          "description": "Byte order within a pair. Default 1 sends the LSB before the MSB, which is what receivers that keep a single pending-LSB latch need in order to apply the whole 14-bit value at once. Set to 0 for the MIDI specification's MSB-then-LSB order.",
+          "essential": 0
+        },
+        {
+          "name": "updaterate",
+          "short": "ur",
+          "type": "cv",
+          "default": "500",
+          "ramhint": "input",
+          "description": "Maximum number of updates per second and per controller. A controller is sent only when its 14-bit value actually changes, so a still input costs nothing; this caps how often a moving one may be resent. Zero or negative stops all updates.",
+          "essential": 0
+        },
+        {
+          "prefix": "hirescc",
+          "name": "hirescc1 ... hirescc31",
+          "short": "h",
+          "count": 31,
+          "start_at": 1,
+          "type": "fraction",
+          "default": "unpatched",
+          "ramhint": "input",
+          "description": "A 14-bit controller. The jack number IS the MIDI controller number of the MSB; the LSB is always that number plus 32, as the MIDI standard defines (hirescc8 sends CC8 and CC40). The value 0.0 to 1.0 is resolved internally to 0 to 16383 and clamped. Controller 0 has no jack: it is Bank Select, and MIDI numbers hi-res controllers from 1 here. Controllers 6 (Data Entry, the payload of RPN/NRPN) and 7 (Volume, which midiout already sends as a 14-bit pair) are available but mean something specific to most receivers.",
+          "essential": 1,
+          "essential_count": 1
+        }
+      ],
+      "outputs": []
+    },
+    "trigseq": {
+      "category": "sequencing",
+      "title": "Declarative trigger sequencer",
+      "description": "Plays a rhythm written as text: each clock advances one character, '.' ' ' '-' '_' are rests, every other character emits. Chain instances with chaintonext for longer sequences.",
+      "ramsize": 32,
+      "inputs": [
+        {
+          "name": "clock",
+          "short": "c",
+          "type": "gate",
+          "default": "unpatched",
+          "ramhint": "trigger_input",
+          "description": "Patch a clock signal here. Each trigger advances the pattern by one character. Classified as a gate input: the gate length is preserved when forwarded to output and offbeats."
+        },
+        {
+          "name": "reset",
+          "short": "r",
+          "type": "trigger",
+          "default": null,
+          "ramhint": "trigger_input",
+          "description": "A trigger here restarts the pattern; the restart is consumed by the next clock."
+        },
+        {
+          "name": "pattern",
+          "short": "p",
+          "type": "text",
+          "default": "unpatched",
+          "ramhint": "input",
+          "description": "The rhythm, as a quoted text. '.', space, '-' and '_' are rests; every other character emits a trigger. The pattern cannot be changed while the patch is running."
+        },
+        {
+          "name": "outputsignal",
+          "short": "os",
+          "type": "cv",
+          "default": "unpatched",
+          "ramhint": "input",
+          "description": "Usually trigseq lets the input clock through on active steps. If this parameter is used, its value is sent to the output for the whole active step instead."
+        },
+        {
+          "name": "chaintonext",
+          "short": "cn",
+          "type": "gate",
+          "default": "unpatched",
+          "ramhint": "input",
+          "description": "If you set this input to 1, the next trigseq circuit's pattern is appended to this one, forming a longer sequence."
+        }
+      ],
+      "outputs": [
+        {
+          "name": "output",
+          "short": "o",
+          "type": "gate",
+          "ramhint": "output",
+          "description": "Emits on active steps. The gate length and voltage are taken from the input clock, unless outputsignal is used."
+        },
+        {
+          "name": "offbeats",
+          "short": "ob",
+          "type": "gate",
+          "ramhint": "output",
+          "description": "Emits on rest steps — the exact complement of output."
+        }
+      ]
+    },
+    "crossfader2": {
+      "category": "mixer-cv",
+      "title": "Morph between 8 inputs, smoothly",
+      "description": "crossfader with two extra inputs: curve (0 linear = bit-identical to crossfader, 1 = monotone cubic through the inputs, 2 = Fourier) and loop (treat the inputs as a ring so fade 0..1 travels through all of them and back to the first).",
+      "ramsize": 56,
+      "inputs": [
+        {
+          "prefix": "input",
+          "name": "input1 ... input8",
+          "short": "i",
+          "count": 8,
+          "start_at": 1,
+          "type": "cv",
+          "default": "0.0",
+          "ramhint": "input",
+          "description": "The input signals that you want to crossfade between. At least input1 and input2 need to be patched. Otherwise they are treated like 0 V signals. Exactly as in crossfader.",
+          "essential": 1,
+          "essential_count": 2
+        },
+        {
+          "name": "fade",
+          "short": "f",
+          "type": "fraction",
+          "default": "0.5",
+          "ramhint": "input",
+          "description": "Position of the morph. At 0.0 the output is 100% of the first input. At 1.0 it is 100% of the last patched input, or, with loop set, back at the first input again. Values beyond 1.0 wrap around from the last input to the first, exactly as in crossfader.",
+          "essential": 1
+        },
+        {
+          "name": "curve",
+          "short": "cv",
+          "type": "integer",
+          "default": "0",
+          "ramhint": "input",
+          "description": "Interpolation between the inputs. 0 = linear, bit-identical to crossfader. 1 = cubic: a monotone cubic curve that passes exactly through every input value, has a continuous slope, and never overshoots the range between two neighbouring inputs. 2 = Fourier: the smoothest possible curve through every input (band-limited to the harmonics N inputs can carry); overshoots and rings around a lone step. Values outside 0..2 are clamped.",
+          "essential": 0
+        },
+        {
+          "name": "loop",
+          "short": "lp",
+          "type": "gate",
+          "default": "0",
+          "ramhint": "input",
+          "description": "When set, the inputs form a ring: fade 0.0 ... 1.0 travels through all N patched inputs and back to the first one in N equal segments, so a sawtooth at fade gives a seamless cyclic morph. When off, fade 0.0 ... 1.0 travels from the first to the last input in N-1 segments, exactly as in crossfader.",
+          "essential": 0
+        }
+      ],
+      "outputs": [
+        {
+          "name": "output",
+          "short": "o",
+          "type": "cv",
+          "ramhint": "output",
+          "description": "Output of the mix.",
+          "essential": 1
+        }
+      ]
+    },
+    "motoquencer2": {
+      "extends": "motoquencer",
+      "title": "Motor fader sequencer with a narrowed probability lane",
+      "description": "motoquencer with one extra input: probabilitymode, which restricts the notches the gate-probability fader lane (fadermode 2) offers to just the random chances or just the trig conditions. Every inherited jack is derived from the firmware's own motoquencer definition (see tools/jackgen/overlay.py), so the two cannot drift apart.",
+      "ramsize": 1188,
+      "extra_inputs": [
+        {
+          "name": "probabilitymode",
+          "short": "pm",
+          "type": "integer",
+          "default": "0",
+          "ramhint": "input",
+          "description": "Which notches the gate-probability lane (fadermode 2) offers. 0 (the default) offers all eight, exactly as in motoquencer. 1 offers the five random chances only: always, 50%, 25%, 12% and conditional. 2 offers the four trig conditions only: always, every even turn, every odd turn and every 4th turn. This narrows the editing surface only: a step's stored probability is never rewritten, so a value outside the selected set keeps playing as before until that step's fader is moved. Read from the main circuit of a linktonext chain, like fadermode.",
+          "essential": 0
+        }
+      ]
+    }
+  }
+}

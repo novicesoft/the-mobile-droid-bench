@@ -24,33 +24,33 @@ Checked on 2026-12-25 against the blue-7 manual and firmware package from <https
 
 ## Limits
 
-| Limit | Value |
-|---|---|
-| Patch size without spaces and comments | 64,000 bytes |
-| Line length | 63 characters |
-| Memory for a patch, MASTER | 112,867 bytes |
-| Memory for a patch, MASTER18 | 109,015 bytes |
+| Limit                                  | Value         |
+| -------------------------------------- | ------------- |
+| Patch size without spaces and comments | 64,000 bytes  |
+| Line length                            | 63 characters |
+| Memory for a patch, MASTER             | 112,867 bytes |
+| Memory for a patch, MASTER18           | 109,015 bytes |
 
 ## Loading a patch
 
-| Way | Needs | Planned |
-|---|---|---|
-| `droid.ini` in the main folder of a FAT-formatted micro SD card, then press the button on the master | Card reader | Yes, first version |
-| USB access to the card | X7 or MASTER18 | No |
-| MIDI over USB | X7 or MASTER18, and a browser with Web MIDI. Safari has none. | No |
+| Way                                                                                                  | Needs                                                         | Planned            |
+| ---------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- | ------------------ |
+| `droid.ini` in the main folder of a FAT-formatted micro SD card, then press the button on the master | Card reader                                                   | Yes, first version |
+| USB access to the card                                                                               | X7 or MASTER18                                                | No                 |
+| MIDI over USB                                                                                        | X7 or MASTER18, and a browser with Web MIDI. Safari has none. | No                 |
 
 Several patches fit on one card. With names like `droid14.ini`, holding button 4 on controller 1 while loading selects
 that patch.
 
 ## First target rig
 
-| Module | Count | Provides |
-|---|---|---|
-| MASTER | 1 | 8 CV inputs `I1`–`I8`, 8 CV outputs `O1`–`O8`, both ±10 V |
-| G8 | 1 | 8 gate jacks `G1`–`G8`, each usable as input or output |
-| P10 | 2 | 2 large and 8 small pots each |
-| P2B8 | 2 | 2 pots and 8 buttons with LEDs each |
-| P8S8 | 1 | 8 sliders with LEDs and 8 three-position switches |
+| Module | Count | Provides                                                  |
+| ------ | ----- | --------------------------------------------------------- |
+| MASTER | 1     | 8 CV inputs `I1`–`I8`, 8 CV outputs `O1`–`O8`, both ±10 V |
+| G8     | 1     | 8 gate jacks `G1`–`G8`, each usable as input or output    |
+| P10    | 2     | 2 large and 8 small pots each                             |
+| P2B8   | 2     | 2 pots and 8 buttons with LEDs each                       |
+| P8S8   | 1     | 8 sliders with LEDs and 8 three-position switches         |
 
 In total: 8 CV inputs, 8 CV outputs, 8 gates, 24 pots, 8 sliders, 16 buttons and 8 switches.
 
