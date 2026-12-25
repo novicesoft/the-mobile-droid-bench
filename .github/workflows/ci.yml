@@ -4,6 +4,8 @@ on:
   push:
   pull_request:
   workflow_dispatch:
+  # Publishes the app as soon as the repository becomes public.
+  public:
 
 permissions:
   contents: read
@@ -29,7 +31,7 @@ jobs:
 
       - name: Restore the compiled engine
         id: engine
-        uses: actions/cache@v6
+        uses: actions/cache/restore@v6
         with:
           path: src/sim/generated
           key: engine-${{ env.EMSCRIPTEN_VERSION }}-${{ hashFiles('sim/**', 'third_party/**') }}
@@ -41,6 +43,12 @@ jobs:
           "$RUNNER_TEMP/emsdk/emsdk" activate "$EMSCRIPTEN_VERSION"
           source "$RUNNER_TEMP/emsdk/emsdk_env.sh"
           npm run engine
+      # Stored right away, so that a failing test does not cost another compilation.
+      - uses: actions/cache/save@v6
+        if: steps.engine.outputs.cache-hit != 'true'
+        with:
+          path: src/sim/generated
+          key: ${{ steps.engine.outputs.cache-primary-key }}
 
       - run: npm run build
       - run: npm run lint
@@ -63,7 +71,8 @@ jobs:
           path: dist
 
   deploy:
-    if: github.ref == 'refs/heads/main'
+    # GitHub Pages needs a public repository.
+    if: github.ref == 'refs/heads/main' && !github.event.repository.private
     needs: test
     runs-on: ubuntu-latest
     permissions:
